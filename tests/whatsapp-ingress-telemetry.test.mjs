@@ -58,9 +58,8 @@ metrics.setGlobalMeterProvider({
   },
 });
 
-const telemetry = await import(
-  "../app/lib/observability/whatsapp-ingress-telemetry.ts"
-);
+const telemetry =
+  await import("../app/lib/observability/whatsapp-ingress-telemetry.ts");
 
 test("records bounded acceptance and latency telemetry without sensitive data", () => {
   telemetry.recordWhatsAppIngressTelemetry({
@@ -112,9 +111,10 @@ test("uses only closed metric outcome and reason vocabularies", () => {
     "configuration_unavailable",
     "processing_error",
   ]);
-  assert.deepEqual(telemetry.WHATSAPP_INGRESS_STATUS_CODES, [
-    200, 400, 401, 405, 500, 503,
-  ]);
+  assert.deepEqual(
+    telemetry.WHATSAPP_INGRESS_STATUS_CODES,
+    [200, 400, 401, 405, 500, 503],
+  );
 });
 
 test("records configuration outage as one bounded failed 503 observation", () => {
@@ -129,7 +129,10 @@ test("records configuration outage as one bounded failed 503 observation", () =>
     "messaging.ingress.reason": "configuration_unavailable",
     "messaging.ingress.status_code": 503,
   });
-  assert.equal(spans.at(-1).status.message, "messaging_ingress_configuration_unavailable");
+  assert.equal(
+    spans.at(-1).status.message,
+    "messaging_ingress_configuration_unavailable",
+  );
   assert.deepEqual(counters.at(-1).attributes, spans.at(-1).attributes);
   assert.deepEqual(histograms.at(-1).attributes, spans.at(-1).attributes);
 });
@@ -148,10 +151,22 @@ test("records rejected and failed ingress outcomes as errors", () => {
     durationMs: 3,
   });
 
-  assert.equal(spans.at(-2).status.message, "messaging_ingress_invalid_signature");
-  assert.equal(spans.at(-1).status.message, "messaging_ingress_processing_error");
-  assert.equal(counters.at(-2).attributes["messaging.ingress.outcome"], "rejected");
-  assert.equal(counters.at(-1).attributes["messaging.ingress.outcome"], "failed");
+  assert.equal(
+    spans.at(-2).status.message,
+    "messaging_ingress_invalid_signature",
+  );
+  assert.equal(
+    spans.at(-1).status.message,
+    "messaging_ingress_processing_error",
+  );
+  assert.equal(
+    counters.at(-2).attributes["messaging.ingress.outcome"],
+    "rejected",
+  );
+  assert.equal(
+    counters.at(-1).attributes["messaging.ingress.outcome"],
+    "failed",
+  );
 });
 
 test("swallows telemetry failures", () => {

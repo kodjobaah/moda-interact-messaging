@@ -48,7 +48,10 @@ export async function enqueueInboundMessage(
 
   // Never record publication before the queue has resolved its add operation.
   // The deterministic job ID provides correlation without logging customer data.
-  logger.info("messaging.whatsapp.job_published", { jobType: "message-received", jobId });
+  logger.info("messaging.whatsapp.job_published", {
+    jobType: "message-received",
+    jobId,
+  });
 }
 
 export async function enqueueProviderStatus(
@@ -76,7 +79,10 @@ export async function enqueueProviderStatus(
     });
     throw error;
   }
-  logger.info("messaging.whatsapp.job_published", { jobType: "message-status", jobId });
+  logger.info("messaging.whatsapp.job_published", {
+    jobType: "message-status",
+    jobId,
+  });
 }
 
 /** Enqueue a validated, per-occurrence Meta template status observation. */
@@ -93,13 +99,19 @@ export async function enqueueTemplateStatus(
   // Queue ownership, connection and telemetry remain in whatsapp.queue.ts.
   const whatsappQueue = queue ?? getWhatsAppQueue();
   try {
-    const added = await whatsappQueue.add(META_TEMPLATE_STATUS_JOB, observation, {
-      jobId,
-      attempts: 5,
-      backoff: { type: "exponential", delay: 5000 },
-    });
+    const added = await whatsappQueue.add(
+      META_TEMPLATE_STATUS_JOB,
+      observation,
+      {
+        jobId,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 5000 },
+      },
+    );
     if (!added || added.id !== jobId) {
-      throw new Error("Meta template status job was not accepted with its expected identity");
+      throw new Error(
+        "Meta template status job was not accepted with its expected identity",
+      );
     }
   } catch (error) {
     logger.error("messaging.whatsapp.job_publish_failed", {
@@ -109,5 +121,8 @@ export async function enqueueTemplateStatus(
     });
     throw error;
   }
-  logger.info("messaging.whatsapp.job_published", { jobType: META_TEMPLATE_STATUS_JOB, jobId });
+  logger.info("messaging.whatsapp.job_published", {
+    jobType: META_TEMPLATE_STATUS_JOB,
+    jobId,
+  });
 }

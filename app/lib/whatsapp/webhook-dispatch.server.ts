@@ -52,26 +52,39 @@ function summarizeFields(payload: unknown) {
 
   // Preflight already checked this shape. The defensive guard also means this
   // function cannot expose unvalidated payload values if called independently.
-  if (typeof payload !== "object" || payload === null || !("entry" in payload) ||
-      !Array.isArray(payload.entry)) {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("entry" in payload) ||
+    !Array.isArray(payload.entry)
+  ) {
     return { receivedFields: [], ignoredFields: [], unknownFieldCount };
   }
 
   for (const entry of payload.entry) {
-    if (typeof entry !== "object" || entry === null || !("changes" in entry) ||
-        !Array.isArray(entry.changes)) continue;
+    if (
+      typeof entry !== "object" ||
+      entry === null ||
+      !("changes" in entry) ||
+      !Array.isArray(entry.changes)
+    )
+      continue;
     for (const change of entry.changes) {
-      const field = typeof change === "object" && change !== null && "field" in change
-        ? change.field
-        : undefined;
+      const field =
+        typeof change === "object" && change !== null && "field" in change
+          ? change.field
+          : undefined;
       if (typeof field !== "string" || !RECOGNISED_FIELDS.has(field)) {
         unknownFieldCount += 1;
         continue;
       }
       received.add(field);
-      if (UNSUPPORTED_FIELDS.has(field) ||
-          (field === "message_template_status_update" &&
-           ("object" in payload ? payload.object : undefined) !== "whatsapp_business_account")) {
+      if (
+        UNSUPPORTED_FIELDS.has(field) ||
+        (field === "message_template_status_update" &&
+          ("object" in payload ? payload.object : undefined) !==
+            "whatsapp_business_account")
+      ) {
         ignored.add(field);
       }
     }
@@ -111,7 +124,8 @@ export async function dispatchWhatsAppWebhook(
   // Only begin side effects after the whole authenticated batch passes preflight.
   // Publication remains sequential and is not a multi-job atomic transaction.
   for (const item of prepared.events) {
-    let failurePhase: "QUEUE_PUBLICATION" | "OBSERVATION_CREATION" = "QUEUE_PUBLICATION";
+    let failurePhase: "QUEUE_PUBLICATION" | "OBSERVATION_CREATION" =
+      "QUEUE_PUBLICATION";
     try {
       if (item.kind === "inbound") {
         await publishers.enqueueInboundMessage(item.event);
@@ -130,9 +144,10 @@ export async function dispatchWhatsAppWebhook(
         normalizedCounts,
         publishedCount,
         failedKind: item.kind,
-        reasonCode: failurePhase === "QUEUE_PUBLICATION"
-          ? "QUEUE_PUBLICATION_FAILED"
-          : "TEMPLATE_OBSERVATION_FAILED",
+        reasonCode:
+          failurePhase === "QUEUE_PUBLICATION"
+            ? "QUEUE_PUBLICATION_FAILED"
+            : "TEMPLATE_OBSERVATION_FAILED",
       });
       // Preserve the original error: a partial batch must never be acknowledged.
       throw error;
@@ -143,11 +158,12 @@ export async function dispatchWhatsAppWebhook(
     ...fields,
     normalizedCounts,
     publishedCount,
-    outcome: publishedCount > 0
-      ? "published"
-      : fields.ignoredFields.length > 0 || fields.unknownFieldCount > 0
-        ? "ignored"
-        : "no_actionable_events",
+    outcome:
+      publishedCount > 0
+        ? "published"
+        : fields.ignoredFields.length > 0 || fields.unknownFieldCount > 0
+          ? "ignored"
+          : "no_actionable_events",
   });
 
   return "accepted";

@@ -7,7 +7,10 @@ import {
  * Domain-specific access to the published Shared logger. All formatting,
  * redaction, error serialization and sink isolation remain owned by Shared.
  */
-export type MessagingWebhookLogger = Pick<StructuredLogger, "info" | "warn" | "error">;
+export type MessagingWebhookLogger = Pick<
+  StructuredLogger,
+  "info" | "warn" | "error"
+>;
 
 let webhookLogger: MessagingWebhookLogger | undefined;
 

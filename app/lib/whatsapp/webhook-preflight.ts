@@ -12,8 +12,7 @@ export type PreparedWhatsAppEvent =
   | { kind: "template-status"; event: PreparedTemplateStatusFields };
 
 export type WhatsAppPreflightResult =
-  | { valid: true; events: PreparedWhatsAppEvent[] }
-  | { valid: false };
+  { valid: true; events: PreparedWhatsAppEvent[] } | { valid: false };
 
 const invalidPayload = { valid: false } as const;
 
@@ -22,8 +21,11 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Validate an authenticated batch completely before the first queue operation. */
-export function preflightWhatsAppWebhook(payload: unknown): WhatsAppPreflightResult {
-  if (!isObjectRecord(payload) || !Array.isArray(payload.entry)) return invalidPayload;
+export function preflightWhatsAppWebhook(
+  payload: unknown,
+): WhatsAppPreflightResult {
+  if (!isObjectRecord(payload) || !Array.isArray(payload.entry))
+    return invalidPayload;
 
   const events: PreparedWhatsAppEvent[] = [];
   for (const entry of payload.entry) {
@@ -34,8 +36,10 @@ export function preflightWhatsAppWebhook(payload: unknown): WhatsAppPreflightRes
 
     for (const change of changes) {
       if (!isObjectRecord(change)) return invalidPayload;
-      if (change.field === "message_template_status_update"
-        && payload.object === "whatsapp_business_account") {
+      if (
+        change.field === "message_template_status_update" &&
+        payload.object === "whatsapp_business_account"
+      ) {
         const normalized = normalizeTemplateStatusChange({ entry, change });
         if (!normalized) return invalidPayload;
         events.push({ kind: "template-status", event: normalized });
@@ -50,12 +54,20 @@ export function preflightWhatsAppWebhook(payload: unknown): WhatsAppPreflightRes
 
       // Retain messages-first order while validating the complete batch.
       for (const message of Array.isArray(messages) ? messages : []) {
-        const normalized = normalizeInboundMessageFromWebhook({ entry, change, message });
+        const normalized = normalizeInboundMessageFromWebhook({
+          entry,
+          change,
+          message,
+        });
         if (!normalized) return invalidPayload;
         events.push({ kind: "inbound", event: normalized });
       }
       for (const status of Array.isArray(statuses) ? statuses : []) {
-        const normalized = normalizeProviderStatusFromWebhook({ entry, change, status });
+        const normalized = normalizeProviderStatusFromWebhook({
+          entry,
+          change,
+          status,
+        });
         if (normalized) events.push({ kind: "status", event: normalized });
       }
     }

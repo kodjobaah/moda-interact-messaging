@@ -11,14 +11,20 @@ export function createJobId(providerMessageId: string): string {
 
 export function createStatusJobId(event: NormalizedWhatsAppStatus): string {
   const identity = `${event.providerAccountId}:${event.providerPhoneNumberId}:${event.providerMessageId}:${event.status}`;
-  const failureEvidence = event.schemaVersion === WHATSAPP_PROVIDER_STATUS_SCHEMA_VERSION
-    && event.status === "FAILED"
-    ? event.failure?.providerCode
-    : undefined;
+  const failureEvidence =
+    event.schemaVersion === WHATSAPP_PROVIDER_STATUS_SCHEMA_VERSION &&
+    event.status === "FAILED"
+      ? event.failure?.providerCode
+      : undefined;
 
   return (
-    "ws-" + crypto.createHash("sha256")
-      .update(failureEvidence ? `${identity}:failure:${failureEvidence}` : identity)
-      .digest("hex").slice(0, 61)
+    "ws-" +
+    crypto
+      .createHash("sha256")
+      .update(
+        failureEvidence ? `${identity}:failure:${failureEvidence}` : identity,
+      )
+      .digest("hex")
+      .slice(0, 61)
   );
 }

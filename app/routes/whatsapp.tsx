@@ -41,7 +41,8 @@ export async function loader(
 
   let snapshot: MetaCredentialsSnapshot;
   try {
-    const reader = injectedReader ?? getProductionMetaWebhookCredentialsReader();
+    const reader =
+      injectedReader ?? getProductionMetaWebhookCredentialsReader();
     snapshot = await reader.read();
   } catch (error) {
     if (error instanceof MetaConfigurationFailure) {
@@ -110,7 +111,8 @@ export async function action(
 
     let snapshot: MetaCredentialsSnapshot;
     try {
-      const reader = injectedReader ?? getProductionMetaWebhookCredentialsReader();
+      const reader =
+        injectedReader ?? getProductionMetaWebhookCredentialsReader();
       snapshot = await reader.read();
     } catch (error) {
       if (error instanceof MetaConfigurationFailure) {

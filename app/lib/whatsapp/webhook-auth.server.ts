@@ -3,7 +3,9 @@ import crypto from "node:crypto";
 // Server-only Meta authentication. Keep HTTP responses and request handling in the route.
 export function hasSyntacticallyValidMetaSignature(request: Request): boolean {
   const signature = request.headers.get("x-hub-signature-256");
-  return typeof signature === "string" && /^sha256=[a-f0-9]{64}$/.test(signature);
+  return (
+    typeof signature === "string" && /^sha256=[a-f0-9]{64}$/.test(signature)
+  );
 }
 
 export function verifyMetaSignature(

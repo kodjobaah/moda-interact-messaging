@@ -29,11 +29,7 @@ export type MetaCredentialsSnapshot = Readonly<{
 }>;
 
 export type MetaConfigurationFailureCode =
-  | "MISSING"
-  | "DISABLED"
-  | "INVALID"
-  | "UNSEAL_FAILED"
-  | "DB_UNAVAILABLE";
+  "MISSING" | "DISABLED" | "INVALID" | "UNSEAL_FAILED" | "DB_UNAVAILABLE";
 
 const FAILURE_MESSAGES: Record<MetaConfigurationFailureCode, string> = {
   MISSING: "Meta webhook configuration is missing.",
@@ -61,11 +57,14 @@ export interface MetaWebhookCredentialsReader {
   read(): Promise<MetaCredentialsSnapshot>;
 }
 
-export type MetaUnsealKeyringProvider = () => import(
-  "@modainteract/moda-interact-shared/security/credentials/node"
-).CredentialKeyring;
+export type MetaUnsealKeyringProvider =
+  () => import("@modainteract/moda-interact-shared/security/credentials/node").CredentialKeyring;
 
-export function isDeploymentEnvironment(value: unknown): value is DeploymentEnvironment {
-  return typeof value === "string" &&
-    (DEPLOYMENT_ENVIRONMENTS as readonly string[]).includes(value);
+export function isDeploymentEnvironment(
+  value: unknown,
+): value is DeploymentEnvironment {
+  return (
+    typeof value === "string" &&
+    (DEPLOYMENT_ENVIRONMENTS as readonly string[]).includes(value)
+  );
 }
