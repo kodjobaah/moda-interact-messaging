@@ -14,25 +14,22 @@ export function getWhatsAppQueue() {
     return whatsappQueue;
   }
 
-  whatsappQueue = new Queue(
-    META_TEMPLATE_STATUS_QUEUE,
-    {
-      connection: getRedis(),
-      telemetry: bullMQTelemetry,
+  whatsappQueue = new Queue(META_TEMPLATE_STATUS_QUEUE, {
+    connection: getRedis(),
+    telemetry: bullMQTelemetry,
 
-      defaultJobOptions: {
-        attempts: 3,
+    defaultJobOptions: {
+      attempts: 3,
 
-        backoff: {
-          type: "exponential",
-          delay: 1000,
-        },
-
-        removeOnComplete: 1000,
-        removeOnFail: 5000,
+      backoff: {
+        type: "exponential",
+        delay: 1000,
       },
+
+      removeOnComplete: 1000,
+      removeOnFail: 5000,
     },
-  );
+  });
 
   return whatsappQueue;
 }

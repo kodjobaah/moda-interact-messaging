@@ -57,10 +57,17 @@ function createProductionReader(): MetaWebhookCredentialsReader {
 }
 
 /** Read only the unified deployment pair; persisted envelopes select historical keys. */
-export function loadDeploymentEncryptionKeyring(environment: Readonly<NodeJS.ProcessEnv> = process.env) {
+export function loadDeploymentEncryptionKeyring(
+  environment: Readonly<NodeJS.ProcessEnv> = process.env,
+) {
   try {
-    const keyring = parseCredentialKeyring(environment.MODA_ENCRYPTION_KEYS_JSON);
-    resolveActiveCredentialKey(keyring, environment.MODA_ENCRYPTION_ACTIVE_KEY_ID);
+    const keyring = parseCredentialKeyring(
+      environment.MODA_ENCRYPTION_KEYS_JSON,
+    );
+    resolveActiveCredentialKey(
+      keyring,
+      environment.MODA_ENCRYPTION_ACTIVE_KEY_ID,
+    );
     return keyring;
   } catch {
     throw new MetaConfigurationFailure("UNSEAL_FAILED");
@@ -98,7 +105,8 @@ export function getProductionMetaWebhookCredentialsReader(): MetaWebhookCredenti
         productionReader ??= createProductionReader();
         return productionReader.read();
       } catch (error) {
-        if (error instanceof MetaConfigurationFailure) return Promise.reject(error);
+        if (error instanceof MetaConfigurationFailure)
+          return Promise.reject(error);
         try {
           const environment = process.env.DEPLOYMENT_ENVIRONMENT_NAME;
           if (isDeploymentEnvironment(environment)) {

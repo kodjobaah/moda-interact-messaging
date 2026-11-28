@@ -10,7 +10,9 @@ export function createMetaCredentialsReader({
 } = {}) {
   let reads = 0;
   return {
-    get reads() { return reads; },
+    get reads() {
+      return reads;
+    },
     reader: {
       async read() {
         reads += 1;

@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 
-const { createStatusJobId } = await import("../app/lib/whatsapp/job-identity.server.ts");
-const {
-  normalizeProviderStatus,
-  normalizeProviderStatusFromWebhook,
-} = await import("../app/lib/whatsapp/provider-status-normalizer.ts");
+const { createStatusJobId } =
+  await import("../app/lib/whatsapp/job-identity.server.ts");
+const { normalizeProviderStatus, normalizeProviderStatusFromWebhook } =
+  await import("../app/lib/whatsapp/provider-status-normalizer.ts");
 
 const base = {
   entryId: "waba-1",
@@ -75,16 +74,18 @@ test("normalizes provider status identities from a realistic Meta webhook payloa
           display_phone_number: "+15555550123",
           phone_number_id: "phone-1",
         },
-        statuses: [{
-          id: "wamid-1",
-          status: "delivered",
-          timestamp: "1788144000",
-          pricing: {
-            billable: true,
-            pricing_model: "PMP",
-            category: "utility",
+        statuses: [
+          {
+            id: "wamid-1",
+            status: "delivered",
+            timestamp: "1788144000",
+            pricing: {
+              billable: true,
+              pricing_model: "PMP",
+              category: "utility",
+            },
           },
-        }],
+        ],
       },
     },
     status: {
@@ -239,22 +240,34 @@ test("never attaches failure evidence to non-FAILED statuses", () => {
 });
 
 test("rejects missing provider identity or routing identity safely", () => {
-  assert.equal(normalizeProviderStatus({
-    ...base,
-    status: { status: "sent", timestamp: "1788144000" },
-  }), null);
-  assert.equal(normalizeProviderStatus({
-    entryId: "waba-1",
-    status: { id: "wamid-3", status: "sent", timestamp: "1788144000" },
-  }), null);
-  assert.equal(normalizeProviderStatus({
-    ...base,
-    status: { id: "wamid-4", status: "queued", timestamp: "1788144000" },
-  }), null);
-  assert.equal(normalizeProviderStatus({
-    ...base,
-    status: { id: "wamid-6", status: "sent", timestamp: "not-a-timestamp" },
-  }), null);
+  assert.equal(
+    normalizeProviderStatus({
+      ...base,
+      status: { status: "sent", timestamp: "1788144000" },
+    }),
+    null,
+  );
+  assert.equal(
+    normalizeProviderStatus({
+      entryId: "waba-1",
+      status: { id: "wamid-3", status: "sent", timestamp: "1788144000" },
+    }),
+    null,
+  );
+  assert.equal(
+    normalizeProviderStatus({
+      ...base,
+      status: { id: "wamid-4", status: "queued", timestamp: "1788144000" },
+    }),
+    null,
+  );
+  assert.equal(
+    normalizeProviderStatus({
+      ...base,
+      status: { id: "wamid-6", status: "sent", timestamp: "not-a-timestamp" },
+    }),
+    null,
+  );
 });
 
 test("uses deterministic identity for duplicate status delivery", () => {
@@ -273,9 +286,11 @@ test("uses deterministic identity for duplicate status delivery", () => {
   assert.ok(createStatusJobId(first).length <= 64);
   assert.equal(
     createStatusJobId(first),
-    "ws-" + createHash("sha256")
-      .update("waba-1:phone-1:wamid-5:READ")
-      .digest("hex").slice(0, 61),
+    "ws-" +
+      createHash("sha256")
+        .update("waba-1:phone-1:wamid-5:READ")
+        .digest("hex")
+        .slice(0, 61),
   );
   assert.equal("shopId" in first, false);
 });
@@ -307,12 +322,20 @@ test("distinguishes FAILED evidence jobs while deduplicating exact evidence", ()
   assert.ok(failedWithoutEvidence);
   assert.ok(failedWithEvidence);
   assert.ok(duplicateEvidence);
-  assert.notEqual(createStatusJobId(failedWithoutEvidence), createStatusJobId(failedWithEvidence));
+  assert.notEqual(
+    createStatusJobId(failedWithoutEvidence),
+    createStatusJobId(failedWithEvidence),
+  );
   assert.equal(
     createStatusJobId(failedWithoutEvidence),
-    "ws-" + createHash("sha256")
-      .update("waba-1:phone-1:wamid-job-id:FAILED")
-      .digest("hex").slice(0, 61),
+    "ws-" +
+      createHash("sha256")
+        .update("waba-1:phone-1:wamid-job-id:FAILED")
+        .digest("hex")
+        .slice(0, 61),
   );
-  assert.equal(createStatusJobId(failedWithEvidence), createStatusJobId(duplicateEvidence));
+  assert.equal(
+    createStatusJobId(failedWithEvidence),
+    createStatusJobId(duplicateEvidence),
+  );
 });

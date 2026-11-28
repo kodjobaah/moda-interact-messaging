@@ -17,7 +17,9 @@ export const WHATSAPP_INGRESS_REASONS = [
   "processing_error",
 ] as const;
 
-export const WHATSAPP_INGRESS_STATUS_CODES = [200, 400, 401, 405, 500, 503] as const;
+export const WHATSAPP_INGRESS_STATUS_CODES = [
+  200, 400, 401, 405, 500, 503,
+] as const;
 
 export const WHATSAPP_INGRESS_ATTRIBUTE_KEYS = [
   "messaging.ingress.outcome",
@@ -43,13 +45,10 @@ const requests = meter.createCounter("messaging.whatsapp.ingress.requests", {
   description: "Meta WhatsApp ingress requests by bounded outcome.",
   unit: "1",
 });
-const duration = meter.createHistogram(
-  "messaging.whatsapp.ingress.duration",
-  {
-    description: "Meta WhatsApp ingress acknowledgement latency.",
-    unit: "ms",
-  },
-);
+const duration = meter.createHistogram("messaging.whatsapp.ingress.duration", {
+  description: "Meta WhatsApp ingress acknowledgement latency.",
+  unit: "ms",
+});
 
 export function recordWhatsAppIngressTelemetry(
   observation: WhatsAppIngressObservation,

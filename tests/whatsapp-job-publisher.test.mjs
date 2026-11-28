@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 
-import { createJobId, createStatusJobId } from "../app/lib/whatsapp/job-identity.server.ts";
+import {
+  createJobId,
+  createStatusJobId,
+} from "../app/lib/whatsapp/job-identity.server.ts";
 import {
   enqueueInboundMessage,
   enqueueProviderStatus,
@@ -80,9 +83,11 @@ test("publishes one provider-status job with unchanged payload, ID and retry opt
   });
   assert.equal(
     job.options.jobId,
-    "ws-" + createHash("sha256")
-      .update("waba-1:phone-1:wamid-outbound:DELIVERED")
-      .digest("hex").slice(0, 61),
+    "ws-" +
+      createHash("sha256")
+        .update("waba-1:phone-1:wamid-outbound:DELIVERED")
+        .digest("hex")
+        .slice(0, 61),
   );
 });
 
@@ -97,37 +102,64 @@ test("keeps FAILED v3 evidence job identity distinct and replay-stable", async (
   const ids = queue.calls.map(({ options }) => options.jobId);
   assert.notEqual(ids[0], ids[1]);
   assert.equal(ids[1], ids[2]);
-  assert.equal(ids[1],
-    "ws-" + createHash("sha256")
-      .update("waba-1:phone-1:wamid-outbound:FAILED:failure:131026")
-      .digest("hex").slice(0, 61));
+  assert.equal(
+    ids[1],
+    "ws-" +
+      createHash("sha256")
+        .update("waba-1:phone-1:wamid-outbound:FAILED:failure:131026")
+        .digest("hex")
+        .slice(0, 61),
+  );
   assert.ok(ids.every((id) => id.length <= 64));
-  assert.equal(createStatusJobId({ ...withoutEvidence, schemaVersion: 2 }), ids[0]);
-  assert.deepEqual(queue.calls.map(({ name }) => name), ["message-status", "message-status", "message-status"]);
+  assert.equal(
+    createStatusJobId({ ...withoutEvidence, schemaVersion: 2 }),
+    ids[0],
+  );
+  assert.deepEqual(
+    queue.calls.map(({ name }) => name),
+    ["message-status", "message-status", "message-status"],
+  );
 });
 
 test("uses the provided queue without constructing Redis and preserves publish order", async () => {
   const queue = recordingQueue();
   await enqueueInboundMessage(inbound, queue);
   await enqueueProviderStatus(delivered, queue);
-  assert.deepEqual(queue.calls.map(({ name }) => name), ["message-received", "message-status"]);
+  assert.deepEqual(
+    queue.calls.map(({ name }) => name),
+    ["message-received", "message-status"],
+  );
 });
 
 test("propagates inbound and status queue failures unchanged", async () => {
   const failure = new Error("queue unavailable");
-  const queue = { async add() { throw failure; } };
+  const queue = {
+    async add() {
+      throw failure;
+    },
+  };
 
-  await assert.rejects(enqueueInboundMessage(inbound, queue), (error) => error === failure);
-  await assert.rejects(enqueueProviderStatus(delivered, queue), (error) => error === failure);
+  await assert.rejects(
+    enqueueInboundMessage(inbound, queue),
+    (error) => error === failure,
+  );
+  await assert.rejects(
+    enqueueProviderStatus(delivered, queue),
+    (error) => error === failure,
+  );
 });
 
 test("does not acknowledge a publisher call until BullMQ completes it", async () => {
   let finish;
-  const pending = new Promise((resolve) => { finish = resolve; });
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
   const queue = { add: () => pending };
   let completed = false;
 
-  const publication = enqueueProviderStatus(delivered, queue).then(() => { completed = true; });
+  const publication = enqueueProviderStatus(delivered, queue).then(() => {
+    completed = true;
+  });
   await Promise.resolve();
   assert.equal(completed, false);
   finish({ id: "queued" });

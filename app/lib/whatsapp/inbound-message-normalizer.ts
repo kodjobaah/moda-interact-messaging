@@ -19,33 +19,38 @@ export function normalizeInboundMessageFromWebhook({
   const messageRecord = asRecord(message);
   const audioRecord = asRecord(messageRecord?.audio);
   const contextRecord = asRecord(messageRecord?.context);
-  const messageType = typeof messageRecord?.type === "string"
-    ? messageRecord.type.trim()
-    : "unknown";
+  const messageType =
+    typeof messageRecord?.type === "string"
+      ? messageRecord.type.trim()
+      : "unknown";
 
-  const content = messageType === "text"
-    ? {
-        type: "text" as const,
-        text: asRecord(messageRecord?.text)?.body,
-      }
-    : messageType === "audio"
+  const content =
+    messageType === "text"
       ? {
-          type: "audio" as const,
-          mediaId: audioRecord?.id,
-          mimeType: typeof audioRecord?.mime_type === "string"
-            ? audioRecord.mime_type
-            : null,
-          sha256: typeof audioRecord?.sha256 === "string"
-            ? audioRecord.sha256
-            : null,
-          voice: typeof audioRecord?.voice === "boolean"
-            ? audioRecord.voice
-            : null,
+          type: "text" as const,
+          text: asRecord(messageRecord?.text)?.body,
         }
-      : {
-          type: "unsupported" as const,
-          providerType: messageType,
-        };
+      : messageType === "audio"
+        ? {
+            type: "audio" as const,
+            mediaId: audioRecord?.id,
+            mimeType:
+              typeof audioRecord?.mime_type === "string"
+                ? audioRecord.mime_type
+                : null,
+            sha256:
+              typeof audioRecord?.sha256 === "string"
+                ? audioRecord.sha256
+                : null,
+            voice:
+              typeof audioRecord?.voice === "boolean"
+                ? audioRecord.voice
+                : null,
+          }
+        : {
+            type: "unsupported" as const,
+            providerType: messageType,
+          };
 
   const result = safeParseNormalizedWhatsAppInboundMessage({
     schemaVersion: 1,

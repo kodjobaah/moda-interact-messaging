@@ -38,7 +38,10 @@ test("preloads the shared runtime before React Router with the messaging profile
 test("packages the observability preload in the final production image", () => {
   const finalStage = dockerfile.split(/^FROM /m).at(-1);
 
-  assert.match(finalStage, /COPY \.\/observability\.mjs \/app\/observability\.mjs/);
+  assert.match(
+    finalStage,
+    /COPY \.\/observability\.mjs \/app\/observability\.mjs/,
+  );
   assert.match(finalStage, /WORKDIR \/app/);
   assert.match(finalStage, /CMD \["npm", "run", "start"\]/);
 });

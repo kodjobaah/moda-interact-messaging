@@ -11,7 +11,10 @@ import {
 } from "@opentelemetry/sdk-trace-node";
 import { createBullMQTelemetry } from "@modainteract/moda-interact-shared/observability/bullmq";
 import { Worker } from "bullmq";
-import { createMetaCredentialsReader, META_CREDENTIALS } from "./helpers/meta-credentials.mjs";
+import {
+  createMetaCredentialsReader,
+  META_CREDENTIALS,
+} from "./helpers/meta-credentials.mjs";
 
 const redisUrl = process.env.TEST_REDIS_URL;
 const appSecret = META_CREDENTIALS.appSecret;
@@ -33,9 +36,8 @@ after(async () => {
   await Promise.allSettled(workers.map((worker) => worker.close()));
 
   if (redisUrl) {
-    const { getWhatsAppQueue } = await import(
-      "../app/lib/queues/whatsapp.queue.ts"
-    );
+    const { getWhatsAppQueue } =
+      await import("../app/lib/queues/whatsapp.queue.ts");
     const { getRedis } = await import("../app/lib/redis/redis.ts");
     await getWhatsAppQueue().close();
     await getRedis().quit();
@@ -72,14 +74,10 @@ test(
       serviceName: "moda-messaging-worker",
       enableMetrics: false,
     });
-    const worker = new Worker(
-      "whatsapp-events",
-      async () => "processed",
-      {
-        connection: { url: redisUrl, maxRetriesPerRequest: null },
-        telemetry: workerTelemetry,
-      },
-    );
+    const worker = new Worker("whatsapp-events", async () => "processed", {
+      connection: { url: redisUrl, maxRetriesPerRequest: null },
+      telemetry: workerTelemetry,
+    });
     workers.push(worker);
     await worker.waitUntilReady();
 
@@ -90,11 +88,15 @@ test(
     await trace
       .getTracer("moda-interact-messaging.whatsapp.ingress")
       .startActiveSpan("messaging.whatsapp.ingress.request", async (span) => {
-        firstResponse = await action({
-          request: createSignedRequest(firstPayload),
-          params: {},
-          context: {},
-        }, undefined, metaReader);
+        firstResponse = await action(
+          {
+            request: createSignedRequest(firstPayload),
+            params: {},
+            context: {},
+          },
+          undefined,
+          metaReader,
+        );
         await firstProcessed;
         span.end();
       });
@@ -136,11 +138,15 @@ test(
 
     const secondPayload = createMetaPayload(`message-disabled-${process.pid}`);
     const secondProcessed = waitForCompletedJob(worker);
-    const secondResponse = await action({
-      request: createSignedRequest(secondPayload),
-      params: {},
-      context: {},
-    }, undefined, metaReader);
+    const secondResponse = await action(
+      {
+        request: createSignedRequest(secondPayload),
+        params: {},
+        context: {},
+      },
+      undefined,
+      metaReader,
+    );
 
     assert.equal(secondResponse.status, 200);
     assert.deepEqual(await secondProcessed, expectedEvent(secondPayload));

@@ -2,9 +2,7 @@
 
 `moda-interact-messaging` is the messaging ingress service for the Moda Interact platform.
 
-
 The service is built with React Router and runs independently from the main Shopify application so messaging traffic can be developed, deployed, and scaled separately.
-
 
 It does **not** currently own:
 
@@ -342,12 +340,12 @@ Webhook verification and request authenticity should happen before queueing an e
 
 ## Related Moda Interact services
 
-| Repository | Responsibility |
-| --- | --- |
-| [`moda-interact`](https://github.com/kodjobaah/moda-interact) | Shopify application, merchant UI, Shopify webhooks, onboarding and billing |
+| Repository                                                                          | Responsibility                                                                            |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [`moda-interact`](https://github.com/kodjobaah/moda-interact)                       | Shopify application, merchant UI, Shopify webhooks, onboarding and billing                |
 | [`moda-interact-background`](https://github.com/kodjobaah/moda-interact-background) | BullMQ workers, recovery workflows, commerce agent, Shopify tools, entitlements and usage |
-| [`moda-interact-database`](https://github.com/kodjobaah/moda-interact-database) | Shared Prisma schema, migrations, seed data and ERD |
-| `moda-interact-messaging` | WhatsApp and future messaging-channel ingress |
+| [`moda-interact-database`](https://github.com/kodjobaah/moda-interact-database)     | Shared Prisma schema, migrations, seed data and ERD                                       |
+| `moda-interact-messaging`                                                           | WhatsApp and future messaging-channel ingress                                             |
 
 ## Future direction
 

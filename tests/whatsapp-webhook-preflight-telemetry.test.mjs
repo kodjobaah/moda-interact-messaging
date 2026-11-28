@@ -12,7 +12,11 @@ metrics.setGlobalMeterProvider({
   getMeter() {
     return {
       createCounter() {
-        return { add(_value, attributes) { observations.push(attributes); } };
+        return {
+          add(_value, attributes) {
+            observations.push(attributes);
+          },
+        };
       },
       createHistogram() {
         return { record() {} };

@@ -55,28 +55,39 @@ test("preserves nested entry/change traversal, messages-first order and v3 FAILE
           { field: "account_update", value: { ignored: true } },
           messagesChange(
             [textMessage("in-1"), textMessage("in-2")],
-            [providerStatus("out-1", "delivered"), providerStatus("out-2", "failed", [{ code: 131026 }])],
+            [
+              providerStatus("out-1", "delivered"),
+              providerStatus("out-2", "failed", [{ code: 131026 }]),
+            ],
           ),
           messagesChange([], [providerStatus("out-3", "read")]),
         ],
       },
       {
         id: "waba-2",
-        changes: [messagesChange([textMessage("in-3")], [providerStatus("out-4", "sent")])],
+        changes: [
+          messagesChange(
+            [textMessage("in-3")],
+            [providerStatus("out-4", "sent")],
+          ),
+        ],
       },
     ],
   };
 
   assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
-  assert.deepEqual(observed.map(({ job, event }) => [job, event.providerMessageId]), [
-    ["message-received", "in-1"],
-    ["message-received", "in-2"],
-    ["message-status", "out-1"],
-    ["message-status", "out-2"],
-    ["message-status", "out-3"],
-    ["message-received", "in-3"],
-    ["message-status", "out-4"],
-  ]);
+  assert.deepEqual(
+    observed.map(({ job, event }) => [job, event.providerMessageId]),
+    [
+      ["message-received", "in-1"],
+      ["message-received", "in-2"],
+      ["message-status", "out-1"],
+      ["message-status", "out-2"],
+      ["message-status", "out-3"],
+      ["message-received", "in-3"],
+      ["message-status", "out-4"],
+    ],
+  );
   assert.equal(observed[0].event.schemaVersion, 1);
   assert.deepEqual(observed[0].event.content, { type: "text", text: "Hello" });
   assert.equal(observed[3].event.schemaVersion, 3);
@@ -88,38 +99,63 @@ test("preserves nested entry/change traversal, messages-first order and v3 FAILE
 test("silently skips malformed statuses and ignores unrelated changes", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
-    entry: [{
-      id: "waba-1",
-      changes: [
-        { field: "templates", value: null },
-        messagesChange([], [
-          { status: "delivered", timestamp },
-          providerStatus("out-valid", "sent"),
-          providerStatus("out-unsupported", "queued"),
-        ]),
-      ],
-    }],
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          { field: "templates", value: null },
+          messagesChange(
+            [],
+            [
+              { status: "delivered", timestamp },
+              providerStatus("out-valid", "sent"),
+              providerStatus("out-unsupported", "queued"),
+            ],
+          ),
+        ],
+      },
+    ],
   };
   assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
-  assert.deepEqual(observed.map(({ event }) => event.providerMessageId), ["out-valid"]);
-  assert.equal(await dispatchWhatsAppWebhook({ entry: [] }, publishers), "accepted");
-  assert.equal(await dispatchWhatsAppWebhook({ entry: [{ changes: null }] }, publishers), "accepted");
+  assert.deepEqual(
+    observed.map(({ event }) => event.providerMessageId),
+    ["out-valid"],
+  );
+  assert.equal(
+    await dispatchWhatsAppWebhook({ entry: [] }, publishers),
+    "accepted",
+  );
+  assert.equal(
+    await dispatchWhatsAppWebhook({ entry: [{ changes: null }] }, publishers),
+    "accepted",
+  );
   assert.equal(observed.length, 1);
 });
 
 test("rejects a late invalid inbound without publishing earlier valid events", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
-    entry: [{
-      id: "waba-1",
-      changes: [
-        messagesChange([textMessage("in-1")], [providerStatus("out-1", "read")]),
-        messagesChange([textMessage("in-2", "")], [providerStatus("out-2", "sent")]),
-      ],
-    }],
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          messagesChange(
+            [textMessage("in-1")],
+            [providerStatus("out-1", "read")],
+          ),
+          messagesChange(
+            [textMessage("in-2", "")],
+            [providerStatus("out-2", "sent")],
+          ),
+        ],
+      },
+    ],
   };
 
-  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "invalid_payload");
+  assert.equal(
+    await dispatchWhatsAppWebhook(payload, publishers),
+    "invalid_payload",
+  );
   assert.deepEqual(observed, []);
 });
 
@@ -136,10 +172,23 @@ test("propagates publisher errors and never advances past a failed job", async (
     },
   };
   const payload = {
-    entry: [{ id: "waba-1", changes: [messagesChange([textMessage("in-1")], [providerStatus("out-1", "sent")])] }],
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          messagesChange(
+            [textMessage("in-1")],
+            [providerStatus("out-1", "sent")],
+          ),
+        ],
+      },
+    ],
   };
 
-  await assert.rejects(dispatchWhatsAppWebhook(payload, publishers), (error) => error === failure);
+  await assert.rejects(
+    dispatchWhatsAppWebhook(payload, publishers),
+    (error) => error === failure,
+  );
   assert.deepEqual(observed, ["in-1"]);
 });
 
@@ -157,7 +206,10 @@ test("rejects malformed envelopes as invalid_payload without calling publishers"
     { entry: [{ changes: [messagesChange("not-an-array")] }] },
     { entry: [{ changes: [messagesChange([], {})] }] },
   ]) {
-    assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "invalid_payload");
+    assert.equal(
+      await dispatchWhatsAppWebhook(payload, publishers),
+      "invalid_payload",
+    );
   }
   assert.deepEqual(observed, []);
 });
@@ -165,16 +217,21 @@ test("rejects malformed envelopes as invalid_payload without calling publishers"
 test("preflights statuses and all inbound messages before publishing any jobs", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
-    entry: [{
-      id: "waba-1",
-      changes: [
-        messagesChange([], [providerStatus("out-1", "delivered")]),
-        messagesChange([textMessage("in-1"), textMessage("in-2", "")]),
-      ],
-    }],
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          messagesChange([], [providerStatus("out-1", "delivered")]),
+          messagesChange([textMessage("in-1"), textMessage("in-2", "")]),
+        ],
+      },
+    ],
   };
 
-  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "invalid_payload");
+  assert.equal(
+    await dispatchWhatsAppWebhook(payload, publishers),
+    "invalid_payload",
+  );
   assert.deepEqual(observed, []);
 });
 
@@ -191,13 +248,23 @@ test("publisher failure after successful preflight can still leave earlier jobs 
     },
   };
   const payload = {
-    entry: [{ id: "waba-1", changes: [messagesChange(
-      [textMessage("in-1")],
-      [providerStatus("out-1", "sent"), providerStatus("out-2", "read")],
-    )] }],
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          messagesChange(
+            [textMessage("in-1")],
+            [providerStatus("out-1", "sent"), providerStatus("out-2", "read")],
+          ),
+        ],
+      },
+    ],
   };
 
-  await assert.rejects(dispatchWhatsAppWebhook(payload, publishers), (error) => error === failure);
+  await assert.rejects(
+    dispatchWhatsAppWebhook(payload, publishers),
+    (error) => error === failure,
+  );
   assert.deepEqual(seen, ["in-1", "out-1"]);
 });
 
@@ -206,10 +273,16 @@ test("a malformed later change rejects the entire otherwise-valid batch before p
   const payload = {
     entry: [
       { id: "waba-1", changes: [messagesChange([textMessage("in-1")])] },
-      { id: "waba-2", changes: [{ field: "messages", value: { messages: "invalid" } }] },
+      {
+        id: "waba-2",
+        changes: [{ field: "messages", value: { messages: "invalid" } }],
+      },
     ],
   };
 
-  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "invalid_payload");
+  assert.equal(
+    await dispatchWhatsAppWebhook(payload, publishers),
+    "invalid_payload",
+  );
   assert.deepEqual(observed, []);
 });
