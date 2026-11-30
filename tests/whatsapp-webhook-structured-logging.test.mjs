@@ -88,7 +88,7 @@ function signed(body, signingBody = body) {
   });
 }
 
-test("dispatcher identifies supported and ignored Meta fields without logging arbitrary payloads or IDs", async () => {
+test("dispatcher logs status correlation separately without logging arbitrary payloads or inbound IDs", async () => {
   const { logger, entries } = captureLogger();
   const { publishers, calls } = publishersWithCalls();
   const payload = envelope(
@@ -111,7 +111,17 @@ test("dispatcher identifies supported and ignored Meta fields without logging ar
     calls.map(([name]) => name),
     ["inbound", "status"],
   );
-  assert.deepEqual(entries, [
+  assert.equal(entries.length, 2);
+  const receipt = entries[0];
+  assert.equal(receipt.level, "info");
+  assert.equal(receipt.event, "messaging.whatsapp.provider_status.received");
+  assert.equal(receipt.data.providerMessageId, "status-1");
+  assert.equal(receipt.data.providerAccountId, "123456789012345");
+  assert.equal(receipt.data.providerSenderAssetId, "123456");
+  assert.equal(receipt.data.status, "DELIVERED");
+  assert.equal(receipt.data.providerFailureCode, null);
+  assert.match(receipt.data.jobId, /^ws-[a-f0-9]{61}$/);
+  assert.deepEqual(entries.slice(1), [
     {
       level: "info",
       event: "messaging.webhook.dispatch_completed",
@@ -131,7 +141,7 @@ test("dispatcher identifies supported and ignored Meta fields without logging ar
   ]);
   assert.doesNotMatch(
     JSON.stringify(entries),
-    /PRIVATE_CUSTOMER|UNKNOWN_PRIVATE|15555550123|123456789012345|123456/,
+    /PRIVATE_CUSTOMER|UNKNOWN_PRIVATE|15555550123|wamid-test/,
   );
 });
 
@@ -214,12 +224,13 @@ test("partial queue failure logs the confirmed prefix and propagates the origina
     (error) => error === failure,
   );
   assert.deepEqual(calls, ["in-1", "status-1"]);
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0].event, "messaging.webhook.dispatch_failed");
-  assert.equal(entries[0].data.reasonCode, "QUEUE_PUBLICATION_FAILED");
-  assert.equal(entries[0].data.failedKind, "status");
-  assert.equal(entries[0].data.publishedCount, 1);
-  assert.deepEqual(entries[0].data.normalizedCounts, {
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].event, "messaging.whatsapp.provider_status.received");
+  assert.equal(entries[1].event, "messaging.webhook.dispatch_failed");
+  assert.equal(entries[1].data.reasonCode, "QUEUE_PUBLICATION_FAILED");
+  assert.equal(entries[1].data.failedKind, "status");
+  assert.equal(entries[1].data.publishedCount, 1);
+  assert.deepEqual(entries[1].data.normalizedCounts, {
     inbound: 1,
     status: 1,
     templateStatus: 0,
@@ -439,4 +450,77 @@ test("signed POST acknowledgement distinguishes ignored fields from published te
   });
   assert.equal(entries[1].data.publishedCount, 1);
   assert.equal(entries[1].data.outcome, "published");
+});
+
+test("signed failed status logs original diagnostic fields before queue publication without changing the queue contract", async () => {
+  const { logger, entries } = captureLogger();
+  const reader = createMetaCredentialsReader().reader;
+  const { publishers, calls } = publishersWithCalls();
+  const publish = publishers.enqueueProviderStatus;
+  publishers.enqueueProviderStatus = async (event) => {
+    assert.equal(
+      entries.at(-1).event,
+      "messaging.whatsapp.provider_status.received",
+    );
+    assert.equal(entries.at(-1).data.providerFailureCode, "131049");
+    await publish(event);
+  };
+  const payload = envelope(
+    messageChange(
+      [],
+      [
+        {
+          id: "manual-send-1",
+          status: "failed",
+          timestamp,
+          recipient_id: "15555550123",
+          errors: [
+            {
+              code: 131049,
+              title: "Delivery restricted",
+              message: "Marketing delivery restricted",
+              error_data: { details: "Recipient marketing limit" },
+              access_token: "PRIVATE_TOKEN_VALUE",
+            },
+            {
+              code: 131026,
+              title: "Additional provider error",
+              message:
+                "Contact customer@example.com or +447700900000; Bearer private-token",
+              error_data: { details: "token=private-secret" },
+            },
+          ],
+        },
+      ],
+    ),
+  );
+  const response = await action(
+    { request: signed(JSON.stringify(payload)) },
+    (body) => dispatchWhatsAppWebhook(body, publishers, logger),
+    reader,
+    logger,
+  );
+  assert.equal(response.status, 200);
+  const receipt = entries.find(
+    ({ event }) => event === "messaging.whatsapp.provider_status.received",
+  );
+  assert.equal(receipt.level, "warn");
+  assert.equal(receipt.data.status, "FAILED");
+  assert.equal(receipt.data.providerMessageId, "manual-send-1");
+  assert.equal(receipt.data.providerErrorCount, 2);
+  assert.deepEqual(receipt.data.errors[0], {
+    code: 131049,
+    title: "Delivery restricted",
+    message: "Marketing delivery restricted",
+    details: "Recipient marketing limit",
+  });
+  assert.equal(receipt.data.errors[1].code, 131026);
+  assert.doesNotMatch(
+    JSON.stringify(entries),
+    /15555550123|PRIVATE_TOKEN_VALUE|customer@example.com|447700900000|private-token|private-secret/,
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][1].failure, { providerCode: "131049" });
+  assert.equal("errors" in calls[0][1], false);
+  assert.equal("diagnostics" in calls[0][1], false);
 });

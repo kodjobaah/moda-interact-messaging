@@ -5,6 +5,7 @@ import {
 } from "./whatsapp-job-publisher.server";
 import { createTemplateStatusObservation } from "./template-status-observation-id.server";
 import { preflightWhatsAppWebhook } from "./webhook-preflight";
+import { createStatusJobId } from "./job-identity.server";
 import {
   getMessagingWebhookLogger,
   type MessagingWebhookLogger,
@@ -130,7 +131,34 @@ export async function dispatchWhatsAppWebhook(
       if (item.kind === "inbound") {
         await publishers.enqueueInboundMessage(item.event);
       } else if (item.kind === "status") {
-        await publishers.enqueueProviderStatus(item.event);
+        // The authenticated, normalized status is logged before publication.
+        // Original error text is ingress-only; never add it to the queue contract.
+        const { event, diagnostics } = item;
+        const statusFields = {
+          jobId: createStatusJobId(event),
+          providerMessageId: event.providerMessageId,
+          providerAccountId: event.providerAccountId,
+          // Meta asset identifier, not a customer's or display phone number.
+          providerSenderAssetId: event.providerPhoneNumberId,
+          status: event.status,
+          occurredAt: event.occurredAt,
+          providerFailureCode:
+            event.schemaVersion === 3
+              ? (event.failure?.providerCode ?? null)
+              : null,
+          ...diagnostics,
+        };
+        if (event.status === "FAILED")
+          logger.warn(
+            "messaging.whatsapp.provider_status.received",
+            statusFields,
+          );
+        else
+          logger.info(
+            "messaging.whatsapp.provider_status.received",
+            statusFields,
+          );
+        await publishers.enqueueProviderStatus(event);
       } else {
         failurePhase = "OBSERVATION_CREATION";
         const observation = createTemplateStatusObservation(item.event);

@@ -3,12 +3,17 @@ import type { NormalizedWhatsAppInboundMessage } from "@modainteract/moda-intera
 
 import { normalizeInboundMessageFromWebhook } from "./inbound-message-normalizer";
 import { normalizeProviderStatusFromWebhook } from "./provider-status-normalizer";
+import { providerStatusErrorDiagnostics } from "./provider-status-diagnostics";
 import { normalizeTemplateStatusChange } from "./template-status-normalizer";
 import type { PreparedTemplateStatusFields } from "./template-status-normalizer";
 
 export type PreparedWhatsAppEvent =
   | { kind: "inbound"; event: NormalizedWhatsAppInboundMessage }
-  | { kind: "status"; event: NormalizedWhatsAppStatus }
+  | {
+      kind: "status";
+      event: NormalizedWhatsAppStatus;
+      diagnostics: ReturnType<typeof providerStatusErrorDiagnostics>;
+    }
   | { kind: "template-status"; event: PreparedTemplateStatusFields };
 
 export type WhatsAppPreflightResult =
@@ -68,7 +73,12 @@ export function preflightWhatsAppWebhook(
           change,
           status,
         });
-        if (normalized) events.push({ kind: "status", event: normalized });
+        if (normalized)
+          events.push({
+            kind: "status",
+            event: normalized,
+            diagnostics: providerStatusErrorDiagnostics(status),
+          });
       }
     }
   }
