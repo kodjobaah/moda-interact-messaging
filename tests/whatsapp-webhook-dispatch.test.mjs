@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { dispatchWhatsAppWebhook } from "../app/lib/whatsapp/webhook-dispatch.server.ts";
+import {
+  enqueueInboundMessage,
+  enqueueProviderStatus,
+} from "../app/lib/whatsapp/whatsapp-job-publisher.server.ts";
 
 const timestamp = "1788144000";
 
@@ -285,4 +289,59 @@ test("a malformed later change rejects the entire otherwise-valid batch before p
     "invalid_payload",
   );
   assert.deepEqual(observed, []);
+});
+
+test("replays a partially published batch with stable job identities", async () => {
+  const failure = new Error("second queue add failed");
+  const attempts = [];
+  const retainedJobs = new Map();
+  const queue = {
+    async add(name, event, { jobId }) {
+      attempts.push(jobId);
+      if (attempts.length === 2) throw failure;
+      if (!retainedJobs.has(jobId)) retainedJobs.set(jobId, { name, event });
+      return { id: jobId };
+    },
+  };
+  const logger = { info() {}, error() {} };
+  const publishers = {
+    enqueueInboundMessage: (event) =>
+      enqueueInboundMessage(event, queue, logger),
+    enqueueProviderStatus: (event) =>
+      enqueueProviderStatus(event, queue, logger),
+  };
+  const payload = {
+    entry: [
+      {
+        id: "waba-1",
+        changes: [
+          messagesChange(
+            [textMessage("in-1"), textMessage("in-2")],
+            [providerStatus("out-1", "delivered")],
+          ),
+        ],
+      },
+    ],
+  };
+
+  await assert.rejects(
+    dispatchWhatsAppWebhook(payload, publishers),
+    (error) => error === failure,
+  );
+  assert.equal(retainedJobs.size, 1);
+
+  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
+  assert.equal(attempts[0], attempts[2]);
+  assert.equal(attempts[1], attempts[3]);
+  assert.deepEqual(
+    [...retainedJobs.values()].map(({ name, event }) => [
+      name,
+      event.providerMessageId,
+    ]),
+    [
+      ["message-received", "in-1"],
+      ["message-received", "in-2"],
+      ["message-status", "out-1"],
+    ],
+  );
 });
