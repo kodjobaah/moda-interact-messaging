@@ -43,7 +43,7 @@ function boundedProviderText(value: unknown, maxLength: number): string | null {
 /**
  * Only maps one already-authenticated Meta status change into transport fields.
  * It does not interpret provider approval, resolve a shop or read Meta/database.
- * Null means a malformed matching change: preflight rejects the entire batch.
+ * Null marks a malformed template status change for preflight to skip.
  */
 export function normalizeTemplateStatusChange({
   entry,

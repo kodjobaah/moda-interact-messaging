@@ -137,7 +137,7 @@ test("bad signatures, invalid JSON and wrong methods never invoke dispatcher", a
   assert.equal(dispatchCalls, 0);
 });
 
-test("a late invalid inbound returns 400 without any publication", async () => {
+test("a signed batch publishes valid events alongside a late invalid inbound", async () => {
   const payload = mixedWebhook();
   payload.entry[0].changes.push({
     field: "messages",
@@ -161,9 +161,9 @@ test("a late invalid inbound returns 400 without any publication", async () => {
     metaReader,
   );
 
-  assert.equal(response.status, 400);
-  assert.equal(await response.text(), "Bad Request");
-  assert.deepEqual(seen, []);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "EVENT_RECEIVED");
+  assert.deepEqual(seen, ["in-1", "out-1"]);
 });
 
 test("publisher errors still propagate through the HTTP failure boundary", async () => {
@@ -181,13 +181,7 @@ test("publisher errors still propagate through the HTTP failure boundary", async
 });
 
 test("malformed signed JSON envelopes return controlled 400", async () => {
-  for (const body of [
-    "null",
-    "[]",
-    "{}",
-    '{"entry":null}',
-    '{"entry":[{"changes":[{"field":"messages","value":null}]}]}',
-  ]) {
+  for (const body of ["null", "[]", "{}", '{"entry":null}']) {
     const response = await action(
       { request: requestWithBody(body) },
       dispatchWhatsAppWebhook,
@@ -198,7 +192,7 @@ test("malformed signed JSON envelopes return controlled 400", async () => {
   }
 });
 
-test("signed malformed change after valid events returns 400 without publication", async () => {
+test("a signed batch preserves valid events alongside a malformed change", async () => {
   const payload = mixedWebhook();
   payload.entry[0].changes.push({
     field: "messages",
@@ -219,9 +213,9 @@ test("signed malformed change after valid events returns 400 without publication
     metaReader,
   );
 
-  assert.equal(response.status, 400);
-  assert.equal(await response.text(), "Bad Request");
-  assert.deepEqual(observed, []);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "EVENT_RECEIVED");
+  assert.deepEqual(observed, ["in-1", "out-1"]);
 });
 
 test("signed batches containing invalid individual statuses still return 200", async () => {

@@ -100,7 +100,7 @@ test("preserves nested entry/change traversal, messages-first order and v3 FAILE
   assert.equal(observed[5].event.providerAccountId, "waba-2");
 });
 
-test("silently skips malformed statuses and ignores unrelated changes", async () => {
+test("skips malformed statuses and ignores unrelated changes", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
     entry: [
@@ -136,7 +136,7 @@ test("silently skips malformed statuses and ignores unrelated changes", async ()
   assert.equal(observed.length, 1);
 });
 
-test("rejects a late invalid inbound without publishing earlier valid events", async () => {
+test("publishes earlier messages and same-change receipts when an inbound is invalid", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
     entry: [
@@ -156,14 +156,14 @@ test("rejects a late invalid inbound without publishing earlier valid events", a
     ],
   };
 
-  assert.equal(
-    await dispatchWhatsAppWebhook(payload, publishers),
-    "invalid_payload",
+  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
+  assert.deepEqual(
+    observed.map(({ event }) => event.providerMessageId),
+    ["in-1", "out-1", "out-2"],
   );
-  assert.deepEqual(observed, []);
 });
 
-test("propagates publisher errors and never advances past a failed job", async () => {
+test("publishes later events before propagating the first queue error", async () => {
   const failure = new Error("synthetic queue failure");
   const observed = [];
   const publishers = {
@@ -193,23 +193,12 @@ test("propagates publisher errors and never advances past a failed job", async (
     dispatchWhatsAppWebhook(payload, publishers),
     (error) => error === failure,
   );
-  assert.deepEqual(observed, ["in-1"]);
+  assert.deepEqual(observed, ["in-1", "out-1"]);
 });
 
 test("rejects malformed envelopes as invalid_payload without calling publishers", async () => {
   const { observed, publishers } = fakePublishers();
-  for (const payload of [
-    null,
-    [],
-    {},
-    { entry: 42 },
-    { entry: [null] },
-    { entry: [{ changes: {} }] },
-    { entry: [{ changes: [null] }] },
-    { entry: [{ changes: [{ field: "messages", value: null }] }] },
-    { entry: [{ changes: [messagesChange("not-an-array")] }] },
-    { entry: [{ changes: [messagesChange([], {})] }] },
-  ]) {
+  for (const payload of [null, [], {}, { entry: 42 }]) {
     assert.equal(
       await dispatchWhatsAppWebhook(payload, publishers),
       "invalid_payload",
@@ -218,7 +207,7 @@ test("rejects malformed envelopes as invalid_payload without calling publishers"
   assert.deepEqual(observed, []);
 });
 
-test("preflights statuses and all inbound messages before publishing any jobs", async () => {
+test("publishes valid inbound events and receipts in order across a malformed sibling", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
     entry: [
@@ -232,14 +221,14 @@ test("preflights statuses and all inbound messages before publishing any jobs", 
     ],
   };
 
-  assert.equal(
-    await dispatchWhatsAppWebhook(payload, publishers),
-    "invalid_payload",
+  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
+  assert.deepEqual(
+    observed.map(({ event }) => event.providerMessageId),
+    ["out-1", "in-1"],
   );
-  assert.deepEqual(observed, []);
 });
 
-test("publisher failure after successful preflight can still leave earlier jobs published", async () => {
+test("attempts every event when more than one queue write fails", async () => {
   const seen = [];
   const failure = new Error("queue unavailable after first accepted job");
   const publishers = {
@@ -248,7 +237,9 @@ test("publisher failure after successful preflight can still leave earlier jobs 
     },
     async enqueueProviderStatus(event) {
       seen.push(event.providerMessageId);
-      throw failure;
+      throw event.providerMessageId === "out-1"
+        ? failure
+        : new Error("second status write failed");
     },
   };
   const payload = {
@@ -269,26 +260,26 @@ test("publisher failure after successful preflight can still leave earlier jobs 
     dispatchWhatsAppWebhook(payload, publishers),
     (error) => error === failure,
   );
-  assert.deepEqual(seen, ["in-1", "out-1"]);
+  assert.deepEqual(seen, ["in-1", "out-1", "out-2"]);
 });
 
-test("a malformed later change rejects the entire otherwise-valid batch before publishing", async () => {
+test("a malformed messages array does not drop valid statuses in the same change", async () => {
   const { observed, publishers } = fakePublishers();
   const payload = {
     entry: [
       { id: "waba-1", changes: [messagesChange([textMessage("in-1")])] },
       {
         id: "waba-2",
-        changes: [{ field: "messages", value: { messages: "invalid" } }],
+        changes: [messagesChange("invalid", [providerStatus("out-2", "sent")])],
       },
     ],
   };
 
-  assert.equal(
-    await dispatchWhatsAppWebhook(payload, publishers),
-    "invalid_payload",
+  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
+  assert.deepEqual(
+    observed.map(({ event }) => event.providerMessageId),
+    ["in-1", "out-2"],
   );
-  assert.deepEqual(observed, []);
 });
 
 test("replays a partially published batch with stable job identities", async () => {
@@ -328,11 +319,13 @@ test("replays a partially published batch with stable job identities", async () 
     dispatchWhatsAppWebhook(payload, publishers),
     (error) => error === failure,
   );
-  assert.equal(retainedJobs.size, 1);
+  assert.deepEqual(
+    [...retainedJobs.values()].map(({ event }) => event.providerMessageId),
+    ["in-1", "out-1"],
+  );
 
   assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
-  assert.equal(attempts[0], attempts[2]);
-  assert.equal(attempts[1], attempts[3]);
+  assert.deepEqual(attempts.slice(3), attempts.slice(0, 3));
   assert.deepEqual(
     [...retainedJobs.values()].map(({ name, event }) => [
       name,
@@ -340,8 +333,8 @@ test("replays a partially published batch with stable job identities", async () 
     ]),
     [
       ["message-received", "in-1"],
-      ["message-received", "in-2"],
       ["message-status", "out-1"],
+      ["message-received", "in-2"],
     ],
   );
 });

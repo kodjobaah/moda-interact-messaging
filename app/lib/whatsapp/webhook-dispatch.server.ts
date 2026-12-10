@@ -114,6 +114,10 @@ export async function dispatchWhatsAppWebhook(
   }
 
   const fields = summarizeFields(payload);
+  if (Object.keys(prepared.rejectedCounts).length > 0)
+    logger.warn("messaging.webhook.events_skipped", {
+      rejectedCounts: prepared.rejectedCounts,
+    });
   const normalizedCounts = { inbound: 0, status: 0, templateStatus: 0 };
   for (const item of prepared.events) {
     if (item.kind === "inbound") normalizedCounts.inbound += 1;
@@ -122,8 +126,9 @@ export async function dispatchWhatsAppWebhook(
   }
 
   let publishedCount = 0;
-  // Only begin side effects after the whole authenticated batch passes preflight.
-  // Publication remains sequential and is not a multi-job atomic transaction.
+  let firstFailure: { error: unknown } | undefined;
+  // Each successful queue write stands on its own. Try the remaining events
+  // before reporting a failure to Meta at the request boundary.
   for (const item of prepared.events) {
     let failurePhase: "QUEUE_PUBLICATION" | "OBSERVATION_CREATION" =
       "QUEUE_PUBLICATION";
@@ -177,10 +182,11 @@ export async function dispatchWhatsAppWebhook(
             ? "QUEUE_PUBLICATION_FAILED"
             : "TEMPLATE_OBSERVATION_FAILED",
       });
-      // Preserve the original error: a partial batch must never be acknowledged.
-      throw error;
+      firstFailure ??= { error };
     }
   }
+
+  if (firstFailure) throw firstFailure.error;
 
   logger.info("messaging.webhook.dispatch_completed", {
     ...fields,

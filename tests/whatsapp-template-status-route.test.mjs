@@ -83,7 +83,7 @@ test("signed template callbacks publish every change and return 200 only after p
     assert.notEqual(calls[0][1].eventIdentity, calls[1][1].eventIdentity);
   }));
 
-test("invalid signed later change rejects the whole request with zero publications", async () =>
+test("signed callbacks publish a valid template change alongside an invalid one", async () =>
   withCredentials(async () => {
     for (const bad of [
       change({ message_template_name: " " }),
@@ -93,9 +93,12 @@ test("invalid signed later change rejects the whole request with zero publicatio
       const { calls, dispatch } = recorder();
       const request = signedRequest(JSON.stringify(payload(change(), bad)));
       const response = await action({ request }, dispatch, metaReader);
-      assert.equal(response.status, 400);
-      assert.equal(await response.text(), "Bad Request");
-      assert.deepEqual(calls, []);
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), "EVENT_RECEIVED");
+      assert.deepEqual(
+        calls.map(([kind, item]) => [kind, item.providerStatus]),
+        [["template", "APPROVED"]],
+      );
     }
   }));
 

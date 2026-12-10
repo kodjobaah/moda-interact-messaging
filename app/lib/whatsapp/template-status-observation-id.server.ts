@@ -8,7 +8,7 @@ import type { MetaTemplateStatusObservationV2 } from "@modainteract/moda-interac
 
 import type { PreparedTemplateStatusFields } from "./template-status-normalizer";
 
-/** Create one new observation identity only after whole-batch preflight succeeds. */
+/** Create a new observation identity for a validated template status change. */
 export function createTemplateStatusObservation(
   fields: PreparedTemplateStatusFields,
   observationId: string = randomUUID(),

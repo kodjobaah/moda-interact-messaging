@@ -45,7 +45,7 @@ test("invalid signed envelope produces bounded invalid_payload telemetry", async
   // The obsolete META_APP_SECRET environment variable is no longer consulted.
   const credentials = createMetaCredentialsReader();
   const response = await action(
-    { request: signedRequest('{"entry":[null]}') },
+    { request: signedRequest('{"entry":null}') },
     undefined,
     credentials.reader,
   );
@@ -57,4 +57,15 @@ test("invalid signed envelope produces bounded invalid_payload telemetry", async
     "messaging.ingress.reason": "invalid_payload",
     "messaging.ingress.status_code": 400,
   });
+});
+
+test("a signed envelope with only an invalid entry is acknowledged", async () => {
+  const credentials = createMetaCredentialsReader();
+  const response = await action(
+    { request: signedRequest('{"entry":[null]}') },
+    undefined,
+    credentials.reader,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "EVENT_RECEIVED");
 });

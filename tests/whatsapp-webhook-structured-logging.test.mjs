@@ -176,7 +176,7 @@ test("unsupported events return accepted but are explicitly logged as ignored; e
   assert.equal(entries[1].data.publishedCount, 0);
 });
 
-test("invalid preflight logs rejection and publishes nothing", async () => {
+test("logs rejected event counts without dropping valid inbound messages or exposing payloads", async () => {
   const { logger, entries } = captureLogger();
   const { publishers, calls } = publishersWithCalls();
   assert.equal(
@@ -188,16 +188,23 @@ test("invalid preflight logs rejection and publishes nothing", async () => {
       publishers,
       logger,
     ),
-    "invalid_payload",
+    "accepted",
   );
-  assert.deepEqual(calls, []);
-  assert.deepEqual(entries, [
-    {
-      level: "warn",
-      event: "messaging.webhook.dispatch_rejected",
-      data: { reasonCode: "INVALID_PAYLOAD", publishedCount: 0 },
-    },
-  ]);
+  assert.deepEqual(
+    calls.map(([, event]) => event.providerMessageId),
+    ["id1", "id2"],
+  );
+  assert.deepEqual(
+    entries.filter(({ level }) => level === "warn"),
+    [
+      {
+        level: "warn",
+        event: "messaging.webhook.events_skipped",
+        data: { rejectedCounts: { invalid_statuses: 1 } },
+      },
+    ],
+  );
+  assert.ok(!JSON.stringify(entries).includes(sensitiveContent));
 });
 
 test("partial queue failure logs the confirmed prefix and propagates the original error", async () => {

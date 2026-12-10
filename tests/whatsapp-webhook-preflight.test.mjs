@@ -65,25 +65,7 @@ test("preflights all canonical inbound v1 and status v3 events in original order
 });
 
 test("rejects invalid envelope shapes while retaining no-op and extra-field cases", () => {
-  const invalid = [
-    null,
-    [],
-    12,
-    "text",
-    {},
-    { entry: null },
-    { entry: {} },
-    { entry: [null] },
-    { entry: [[]] },
-    { entry: [{ changes: 3 }] },
-    { entry: [{ changes: [null] }] },
-    { entry: [{ changes: [[]] }] },
-    batch(change(null)),
-    batch(change([])),
-    batch(change({ messages: {} })),
-    batch(change({ statuses: {} })),
-    batch(change({ messages: [textMessage("invalid", "")] })),
-  ];
+  const invalid = [null, [], 12, "text", {}, { entry: null }, { entry: {} }];
   for (const input of invalid) {
     assert.deepEqual(preflightWhatsAppWebhook(input), { valid: false });
   }
@@ -100,6 +82,7 @@ test("rejects invalid envelope shapes while retaining no-op and extra-field case
     assert.deepEqual(preflightWhatsAppWebhook(input), {
       valid: true,
       events: [],
+      rejectedCounts: {},
     });
   }
 });
@@ -129,7 +112,7 @@ test("ignores malformed individual provider statuses without rejecting valid inb
   );
 });
 
-test("invalid late inbound discards staged messages and statuses, including prior entry", () => {
+test("invalid inbound, entries and changes do not block valid siblings", () => {
   const input = {
     entry: [
       {
@@ -143,8 +126,29 @@ test("invalid late inbound discards staged messages and statuses, including prio
           ),
         ],
       },
-      { id: "waba-2", changes: [change(value([textMessage("in-2", "")], []))] },
+      null,
+      { changes: "malformed" },
+      {
+        id: "waba-2",
+        changes: [
+          null,
+          change(null),
+          change(value([textMessage("in-2", ""), textMessage("in-3")], [])),
+        ],
+      },
     ],
   };
-  assert.deepEqual(preflightWhatsAppWebhook(input), { valid: false });
+  const result = preflightWhatsAppWebhook(input);
+  assert.equal(result.valid, true);
+  assert.deepEqual(
+    result.events.map(({ event }) => event.providerMessageId),
+    ["in-1", "out-1", "in-3"],
+  );
+  assert.deepEqual(result.rejectedCounts, {
+    invalid_entry: 1,
+    invalid_changes: 1,
+    invalid_change: 1,
+    invalid_message_change: 1,
+    invalid_inbound: 1,
+  });
 });

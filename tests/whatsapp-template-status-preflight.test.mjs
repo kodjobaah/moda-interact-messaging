@@ -110,19 +110,20 @@ test("stages each relevant change in original entry/change and message/status or
   );
 });
 
-test("rejects a late invalid template change before any previously staged job is published", async () => {
+test("skips an invalid template change and publishes valid messages, receipts and template updates", async () => {
   const { calls, publishers } = recorder();
   const payload = batch(messages("a"), template(), template({ event: " " }));
-  assert.deepEqual(preflightWhatsAppWebhook(payload), { valid: false });
-  assert.equal(
-    await dispatchWhatsAppWebhook(payload, publishers),
-    "invalid_payload",
+  assert.deepEqual(preflightWhatsAppWebhook(payload).rejectedCounts, {
+    invalid_template_status: 1,
+  });
+  assert.equal(await dispatchWhatsAppWebhook(payload, publishers), "accepted");
+  assert.deepEqual(
+    calls.map(({ kind }) => kind),
+    ["inbound", "status", "template"],
   );
-  assert.deepEqual(calls, []);
 });
 
-test("rejects unsafe IDs and malformed matching changes but skips invalid ordinary statuses", async () => {
-  const { calls, publishers } = recorder();
+test("skips unsafe template changes and malformed ordinary statuses", async () => {
   const invalid = [
     template({ message_template_id: Number.MAX_SAFE_INTEGER + 1 }),
     template({ message_template_name: "" }),
@@ -131,12 +132,17 @@ test("rejects unsafe IDs and malformed matching changes but skips invalid ordina
     { field: "message_template_status_update", value: null },
   ];
   for (const item of invalid) {
+    const { calls, publishers } = recorder();
     assert.equal(
       await dispatchWhatsAppWebhook(batch(messages("a"), item), publishers),
-      "invalid_payload",
+      "accepted",
+    );
+    assert.deepEqual(
+      calls.map(({ kind }) => kind),
+      ["inbound", "status"],
     );
   }
-  assert.deepEqual(calls, []);
+  const { calls, publishers } = recorder();
   const payload = batch(
     {
       field: "messages",
@@ -197,7 +203,7 @@ test("independently received identical changes receive distinct occurrence ident
   );
 });
 
-test("queue failure propagates after prior acceptance, never publishes later changes", async () => {
+test("a template queue failure leaves valid events on either side published", async () => {
   const failure = new Error("redis unavailable");
   const seen = [];
   const publishers = {
@@ -219,5 +225,11 @@ test("queue failure propagates after prior acceptance, never publishes later cha
     ),
     (e) => e === failure,
   );
-  assert.deepEqual(seen, ["in:a", "status:a-out", "template:APPROVED"]);
+  assert.deepEqual(seen, [
+    "in:a",
+    "status:a-out",
+    "template:APPROVED",
+    "in:b",
+    "status:b-out",
+  ]);
 });
