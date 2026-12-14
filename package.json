@@ -10,7 +10,7 @@
     "typecheck": "react-router typegen && tsc"
   },
   "dependencies": {
-    "@modainteract/moda-interact-shared": "6.3.9",
+    "@modainteract/moda-interact-shared": "6.5.1",
     "@opentelemetry/api": "^1.9.1",
     "@react-router/node": "^8",
     "@react-router/serve": "^8",
