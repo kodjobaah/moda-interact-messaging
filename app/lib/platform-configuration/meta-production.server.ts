@@ -13,12 +13,14 @@ import {
   MetaConfigurationFailure,
   type MetaWebhookCredentialsReader,
 } from "./meta-contract.server";
-import { createPgMetaConfigRepository } from "./meta-repository.server";
+import {
+  createPgMetaConfigRepository,
+  META_CONFIG_QUERY_TIMEOUT_MS,
+} from "./meta-repository.server";
 import { createMetaWebhookCredentialsReader } from "./meta-reader.server";
 
 const POOL_MAX = 2;
 const CONNECTION_TIMEOUT_MS = 1_000;
-const QUERY_TIMEOUT_MS = 2_000;
 
 let pool: Pool | undefined;
 let logger: StructuredLogger | undefined;
@@ -80,8 +82,7 @@ function getPool(databaseUrl: string, appLogger: StructuredLogger): Pool {
     connectionString: databaseUrl,
     max: POOL_MAX,
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-    query_timeout: QUERY_TIMEOUT_MS,
-    statement_timeout: QUERY_TIMEOUT_MS,
+    query_timeout: META_CONFIG_QUERY_TIMEOUT_MS,
     idleTimeoutMillis: 10_000,
   });
   nextPool.on("error", () => {

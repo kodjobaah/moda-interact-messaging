@@ -296,33 +296,52 @@ test("maps repository outages, redacts logs and leaves unexpected errors visible
 
 test("parameterizes the single fixed-purpose PostgreSQL query and rejects duplicate rows", async () => {
   const calls = [];
-  const db = {
+  const releaseCalls = [];
+  const client = {
     async query(sql, values) {
       calls.push({ sql, values });
       return { rows: [row()] };
     },
+    release(discard) {
+      releaseCalls.push(discard);
+    },
+  };
+  const db = {
+    connect: async () => client,
   };
   const repository = createPgMetaConfigRepository(db);
   assert.deepEqual(await repository.readMeta("test"), row());
-  assert.deepEqual(calls[0].values, ["test", "messaging.meta"]);
+  assert.equal(calls[0].sql, "BEGIN READ ONLY; SET LOCAL statement_timeout = 2000");
+  assert.deepEqual(calls[1].values, ["test", "messaging.meta"]);
   assert.match(
-    calls[0].sql,
+    calls[1].sql,
     /WHERE "environment" = \$1 AND "key" = \$2\s+LIMIT 2/,
   );
-  assert.doesNotMatch(calls[0].sql, /messaging\.sender|SELECT \*/);
+  assert.doesNotMatch(calls[1].sql, /messaging\.sender|SELECT \*/);
+  assert.equal(calls[2].sql, "COMMIT");
+  assert.deepEqual(releaseCalls, [false]);
   await assert.rejects(
     repository.readMeta("production; DROP TABLE"),
     (error) => error.code === "INVALID",
   );
 
   const duplicates = createPgMetaConfigRepository({
-    query: async () => ({ rows: [row(), row()] }),
+    connect: async () => ({
+      ...client,
+      query: async () => ({ rows: [row(), row()] }),
+    }),
   });
   await rejectsCode(duplicates.readMeta("test"), "DB_UNAVAILABLE");
+  assert.deepEqual(releaseCalls, [false, false]);
   const databaseFailure = createPgMetaConfigRepository({
-    query: async () => {
-      throw new Error("secret DSN");
-    },
+    connect: async () => ({
+      ...client,
+      async query(sql, values) {
+        if (values) throw new Error("secret DSN");
+        return client.query(sql);
+      },
+    }),
   });
   await rejectsCode(databaseFailure.readMeta("test"), "DB_UNAVAILABLE");
+  assert.deepEqual(releaseCalls, [false, false, true]);
 });
